@@ -12,7 +12,7 @@ function harness(){
     replaceChildren(...children){this.children=children;},
     append(child){(this.children??=[]).push(child);}, focus(){},click(){},remove(){}});
   const el=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);};
-  const ctx=vm.createContext({document:{getElementById:el,createElement:node,body:node()},
+  const ctx=vm.createContext({document:{getElementById:el,createElement:node,body:node(),documentElement:{},querySelectorAll:()=>[]},
     URL:{createObjectURL(b){files.push(b);return 'blob:local';},revokeObjectURL(){}},
     Blob,setTimeout(){}});
   vm.runInContext(source,ctx);
@@ -57,4 +57,19 @@ test('page treats contributed markup as text and retains restrictive CSP',()=>{
   const p=ctx.makePage({name:'<img src=external>',offer:'Dos & más',next:'Continuá'});
   assert.doesNotMatch(p,/<img|<script/);assert.match(p,/&lt;img/);assert.match(p,/Dos &amp; más/);
   assert.match(p,/default-src 'none'/);assert.match(html,/connect-src 'none'/);
+});
+
+test('switches to English, preserving draft, review and literal edited text',async()=>{
+  const {fire,el,files,ctx}=harness();fire('sample');fire('render');
+  el('approved').checked=true;fire('approved','change');
+  el('locale').value='en';fire('locale','change');
+  assert.equal(ctx.document.documentElement.lang,'en');
+  assert.equal(el('name').value,'Taller La Ceiba');
+  assert.equal(el('page').disabled,false);
+  fire('page');assert.match(await files[0].text(),/<html lang="en">/);
+  assert.match(await files[0].text(),/Local draft/);
+  assert.match(await files[0].text(),/Reparamos bicicletas/);
+  fire('brief');assert.match(await files[1].text(),/without editing or publishing/);
+  el('locale').value='es-419';fire('locale','change');
+  assert.equal(ctx.document.documentElement.lang,'es-419');
 });
